@@ -29,6 +29,13 @@ button {
   font: inherit;
 }
 
+button,
+.canvas-wrap,
+.game-overlay,
+canvas {
+  -webkit-tap-highlight-color: transparent;
+}
+
 .page-shell {
   position: relative;
   min-height: 100vh;
@@ -259,13 +266,17 @@ button {
   border: 3px solid var(--ink);
   background: #ccefff;
   cursor: pointer;
-  touch-action: manipulation;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 canvas {
   display: block;
   width: 100%;
   aspect-ratio: 96 / 46;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .game-overlay {
