@@ -128,11 +128,21 @@
   }
 
   function loadBackgrounds() {
-    backgroundScenes = BACKGROUND_SCENES.map((source) => {
-      const image = new Image();
-      image.src = source;
-      return image;
-    });
+    backgroundScenes = BACKGROUND_SCENES.map(() => new Image());
+
+    const loadNext = (index) => {
+      if (index >= BACKGROUND_SCENES.length) return;
+      const image = backgroundScenes[index];
+      image.decoding = "async";
+      image.onload = () => loadNext(index + 1);
+      image.onerror = () => loadNext(index + 1);
+      image.src = BACKGROUND_SCENES[index];
+    };
+
+    // Mobile Chrome can pause canvas painting while many large WebP files are
+    // decoded at once. Loading the locations in order keeps the first frame
+    // responsive and lets later scenes arrive before the cycle reaches them.
+    loadNext(0);
   }
 
   function loadCollectibles() {
@@ -371,6 +381,10 @@
     ctx.drawImage(image, x, y, width, height);
   }
 
+  function canDrawImage(image) {
+    return Boolean(image?.complete && image.naturalWidth > 0 && image.naturalHeight > 0);
+  }
+
   function drawAsphaltTrack(ctx, scroll, phase) {
     const night = smoothstep((phase - 0.68) / 0.14) *
       (1 - smoothstep((phase - 0.96) / 0.04));
@@ -402,28 +416,38 @@
   }
 
   function drawBackground(ctx, scroll, phase, time) {
-    const ready = backgroundScenes.length === BACKGROUND_SCENES.length &&
-      backgroundScenes.every((image) => image.complete && image.naturalWidth > 0);
-    if (!ready) {
+    const scenePosition = phase * BACKGROUND_SCENES.length;
+    const currentIndex = Math.floor(scenePosition) % BACKGROUND_SCENES.length;
+    const nextIndex = (currentIndex + 1) % BACKGROUND_SCENES.length;
+    const currentImage = backgroundScenes[currentIndex];
+    const nextImage = backgroundScenes[nextIndex];
+    if (!canDrawImage(currentImage)) {
       drawFallbackBackground(ctx, scroll, phase, time);
       return;
     }
 
-    const scenePosition = phase * backgroundScenes.length;
-    const currentIndex = Math.floor(scenePosition) % backgroundScenes.length;
-    const nextIndex = (currentIndex + 1) % backgroundScenes.length;
     const sceneProgress = scenePosition - Math.floor(scenePosition);
     const blend = smoothstep((sceneProgress - 0.72) / 0.28);
     const pan = (Math.sin(scroll * 0.0025) + 1) / 2;
 
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    drawSceneCover(ctx, backgroundScenes[currentIndex], pan);
-    if (blend > 0) {
-      ctx.globalAlpha = blend;
-      drawSceneCover(ctx, backgroundScenes[nextIndex], 1 - pan);
+    let failed = false;
+    try {
+      ctx.imageSmoothingEnabled = false;
+      drawSceneCover(ctx, currentImage, pan);
+      if (blend > 0 && canDrawImage(nextImage)) {
+        ctx.globalAlpha = blend;
+        drawSceneCover(ctx, nextImage, 1 - pan);
+      }
+    } catch {
+      failed = true;
+    } finally {
+      ctx.restore();
     }
-    ctx.restore();
+    if (failed) {
+      drawFallbackBackground(ctx, scroll, phase, time);
+      return;
+    }
 
     const sunset = smoothstep((phase - 0.5) / 0.11) *
       (1 - smoothstep((phase - 0.72) / 0.1));
@@ -735,8 +759,9 @@
   function resizeCanvas() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const rect = canvas.getBoundingClientRect();
-    const width = Math.floor(rect.width * dpr);
-    const height = Math.floor(rect.width * (GAME_HEIGHT / GAME_WIDTH) * dpr);
+    const displayWidth = Math.max(1, rect.width || canvas.clientWidth || GAME_WIDTH);
+    const width = Math.max(1, Math.floor(displayWidth * dpr));
+    const height = Math.max(1, Math.floor(displayWidth * (GAME_HEIGHT / GAME_WIDTH) * dpr));
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
@@ -745,64 +770,76 @@
   }
 
   function render(time) {
-    const scale = resizeCanvas();
-    context.setTransform(scale, 0, 0, scale, 0, 0);
-    const delta = Math.min((time - (game.lastTime || time)) / 16.67, 2);
-    game.lastTime = time;
+    try {
+      const scale = resizeCanvas();
+      context.setTransform(scale, 0, 0, scale, 0, 0);
+      const delta = Math.min((time - (game.lastTime || time)) / 16.67, 2);
+      game.lastTime = time;
 
-    if (mode === "playing") {
-      updateGame(delta);
-    } else {
-      game.runFrame += 0.08 * delta;
-      game.scroll += 0.3 * delta;
-    }
+      if (mode === "playing") {
+        updateGame(delta);
+      } else {
+        game.runFrame += 0.08 * delta;
+        game.scroll += 0.3 * delta;
+      }
 
-    context.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-    drawBackground(
-      context,
-      game.scroll,
-      game.cycleTime / DAY_CYCLE_SECONDS,
-      time,
-    );
-    drawPlayerShadow(context, game.y);
-    game.collectibles.forEach((item) =>
-      drawCollectible(context, item, collectibleImages[item.type], time)
-    );
-    game.sparkles.forEach((sparkle) => drawSparkle(context, sparkle));
-    game.obstacles.forEach((item) => drawObstacle(context, item));
-
-    const isJumping = game.y < GROUND_Y - 114;
-    if (sprite) {
-      const spriteFrame = isJumping ? 3 : Math.floor(game.runFrame) % 3;
-      const sourceCropLeft = SPRITE_FRAME_LEFT_CROP[spriteFrame];
-      const sourceWidth = SPRITE_FRAME_WIDTH - sourceCropLeft;
-      const destinationCropLeft =
-        (sourceCropLeft / SPRITE_FRAME_WIDTH) * PLAYER_SPRITE_WIDTH;
-      context.save();
-      context.imageSmoothingEnabled = false;
-      context.drawImage(
-        sprite,
-        spriteFrame * SPRITE_FRAME_WIDTH + sourceCropLeft,
-        0,
-        sourceWidth,
-        SPRITE_FRAME_HEIGHT,
-        PLAYER_X - 22 + destinationCropLeft,
-        game.y - 20,
-        PLAYER_SPRITE_WIDTH - destinationCropLeft,
-        PLAYER_SPRITE_HEIGHT,
-      );
-      context.restore();
-    } else {
-      drawPixelGirl(
+      context.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+      drawBackground(
         context,
-        PLAYER_X,
-        game.y,
-        Math.floor(game.runFrame),
-        isJumping,
+        game.scroll,
+        game.cycleTime / DAY_CYCLE_SECONDS,
+        time,
       );
-    }
+      drawPlayerShadow(context, game.y);
+      game.collectibles.forEach((item) =>
+        drawCollectible(context, item, collectibleImages[item.type], time)
+      );
+      game.sparkles.forEach((sparkle) => drawSparkle(context, sparkle));
+      game.obstacles.forEach((item) => drawObstacle(context, item));
 
-    window.requestAnimationFrame(render);
+      const isJumping = game.y < GROUND_Y - 114;
+      if (sprite && canDrawImage(sprite)) {
+        const spriteFrame = isJumping ? 3 : Math.floor(game.runFrame) % 3;
+        const sourceCropLeft = SPRITE_FRAME_LEFT_CROP[spriteFrame];
+        const sourceWidth = SPRITE_FRAME_WIDTH - sourceCropLeft;
+        const destinationCropLeft =
+          (sourceCropLeft / SPRITE_FRAME_WIDTH) * PLAYER_SPRITE_WIDTH;
+        context.save();
+        try {
+          context.imageSmoothingEnabled = false;
+          context.drawImage(
+            sprite,
+            spriteFrame * SPRITE_FRAME_WIDTH + sourceCropLeft,
+            0,
+            sourceWidth,
+            SPRITE_FRAME_HEIGHT,
+            PLAYER_X - 22 + destinationCropLeft,
+            game.y - 20,
+            PLAYER_SPRITE_WIDTH - destinationCropLeft,
+            PLAYER_SPRITE_HEIGHT,
+          );
+        } catch {
+          drawPixelGirl(context, PLAYER_X, game.y, Math.floor(game.runFrame), isJumping);
+        } finally {
+          context.restore();
+        }
+      } else {
+        drawPixelGirl(
+          context,
+          PLAYER_X,
+          game.y,
+          Math.floor(game.runFrame),
+          isJumping,
+        );
+      }
+    } catch {
+      // A single failed mobile image decode must never permanently stop the
+      // animation loop. The next frame retries with the lightweight fallback.
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.clearRect(0, 0, canvas.width, canvas.height);
+    } finally {
+      window.requestAnimationFrame(render);
+    }
   }
 
   window.addEventListener("keydown", (event) => {
@@ -814,6 +851,7 @@
 
   canvasWrap.addEventListener("pointerdown", (event) => {
     if (event.target.closest("button")) return;
+    event.preventDefault();
     jump();
   });
 
