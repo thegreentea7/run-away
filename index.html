@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#a9e3f6" />
+    <meta
+      name="description"
+      content="Пиксельный летний раннер по мотивам MIYEON RUN AWAY."
+    />
+    <title>Run Away</title>
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@700;800;900&family=Geist+Mono:wght@700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="page-shell">
+      <div class="pixel-sun" aria-hidden="true"></div>
+
+      <header class="hero">
+        <div class="eyebrow">
+          <span></span>
+          MIYEON JAPAN DIGITAL SINGLE
+        </div>
+        <h1>RUN <em>AWAY</em></h1>
+        <p>I will fly to the moon</p>
+      </header>
+
+      <section class="game-card" aria-label="Игра RUN AWAY">
+        <audio id="background-music" preload="metadata" loop>
+          <source src="assets/run-away.m4a" type="audio/mp4" />
+        </audio>
+        <div class="score-row">
+          <div class="stat">
+            <span>СЧЁТ</span>
+            <strong id="score">0000</strong>
+          </div>
+          <div class="stat note-stat">
+            <span>ЛАКОМСТВА</span>
+            <strong>✦ <b id="treats">0</b></strong>
+          </div>
+          <div class="stat best-stat">
+            <span>РЕКОРД</span>
+            <strong id="best">0000</strong>
+          </div>
+          <button
+            class="sound-button"
+            id="sound-button"
+            type="button"
+            aria-label="Выключить звук"
+            aria-pressed="true"
+            title="Игровые звуки"
+          >
+            SFX
+          </button>
+          <div class="music-control">
+            <button
+              class="sound-button music-button"
+              id="music-button"
+              type="button"
+              aria-label="Выключить музыку"
+              aria-pressed="true"
+              title="RUN AWAY"
+            >
+              ♫
+            </button>
+            <label class="volume-control" id="volume-control" title="Громкость музыки: 45%">
+              <span class="sr-only">Громкость музыки</span>
+              <input
+                id="music-volume"
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                value="45"
+                aria-label="Громкость музыки"
+                aria-valuetext="45%"
+                style="--volume: 45%"
+              />
+            </label>
+          </div>
+        </div>
+
+        <div class="canvas-wrap" id="canvas-wrap">
+          <canvas id="game" aria-label="Миён бежит по сценам из клипа RUN AWAY"></canvas>
+          <div class="game-overlay" id="game-overlay">
+            <div class="overlay-panel">
+              <span class="tiny-label" id="overlay-label">ГОТОВА БЕЖАТЬ?</span>
+              <h2 id="overlay-title">Лето уже рядом</h2>
+              <p id="overlay-text">Пробел, стрелка вверх или касание экрана</p>
+              <button type="button" id="start-button">
+                <span id="start-label">НАЧАТЬ</span>
+                <b>→</b>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="game-footer">
+          <div><kbd>SPACE</kbd><span>прыжок</span></div>
+          <button type="button" id="mobile-jump" class="mobile-jump">
+            ПРЫЖОК ↑
+          </button>
+        </div>
+      </section>
+
+      <footer>
+        <span>∞</span>
+        <p><a href="https://t.me/my_miyeon_collection" target="_blank" rel="noreferrer">@my_miyeon_collection</a></p>
+        <span>∞</span>
+      </footer>
+    </main>
+
+    <script src="game.js" defer></script>
+  </body>
+</html>
